@@ -5,6 +5,46 @@ const server = new RPCServer({
     strictMode: true,       // enable strict validation of requests & responses
 });
 
+import express from 'express';
+
+const app = express();
+
+app.use(express.json());
+
+app.post('/charger/command/:chargerId', async (req, res) => {
+
+    try {
+        const { chargerId } = req.params;
+        const { method, params } = req.body;
+
+        const response = await sendCommand(
+            chargerId,
+            method,
+            params
+        );
+
+        res.json({
+            success: true,
+            response
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+
+    }
+});
+
+app.listen(4000, () => {
+    console.log('HTTP API listening on port 4000');
+});
+
+// Store connected charging stations
+const chargers = new Map();
+
 server.auth((accept, reject, handshake) => {
     // accept the incoming client
     accept({
@@ -14,7 +54,14 @@ server.auth((accept, reject, handshake) => {
 });
 
 server.on('client', async (client) => {
-    console.log(`${client.session.sessionId} connected!`); // `XYZ123 connected!`
+    console.log(`Session ID: ${client.session.sessionId} connected!`); // `XYZ123 connected!`
+
+    const chargerId = client.identity;
+
+    console.log(`Charger ID connected: ${chargerId}`);
+
+    // Store the client connection
+    chargers.set(chargerId, client);
 
     // create a specific handler for handling BootNotification requests
     client.handle('BootNotification', ({params}) => {
@@ -69,7 +116,7 @@ server.on('client', async (client) => {
 
     // create a specific handler for handling StopTransaction requests
     client.handle('MeterValues', ({params}) => {
-        console.log(`Server got MeterValues from ${client.identity}:`, JSON.stringify(params));
+        console.log(`Server got MeterValues from ${client.identity}:`, JSON.stringify(params, null, 2));
         return {};
     });
 
@@ -82,5 +129,29 @@ server.on('client', async (client) => {
         throw createRPCError("NotImplemented");
     });
 });
+
+// Function to send an RPC command to a charger
+async function sendCommand(chargerId, method, params) {
+
+    const client = chargers.get(chargerId);
+
+    if (!client) {
+        throw new Error(
+            `Charger ${chargerId} is not connected`
+        );
+    }
+
+    try {
+        const response = await client.call("RemoteStartTransaction", params);
+
+        console.log('Command response:', response);
+
+        return response;
+
+    } catch (error) {
+        console.error('Command failed:', error);
+        throw error;
+    }
+}
 
 await server.listen(3000);
