@@ -11,11 +11,14 @@ const app = express();
 
 app.use(express.json());
 
-app.post('/charger/command/:chargerId', async (req, res) => {
+/*
+Handle incoming HTTP requests for sending commands to charging stations
+*/
+app.post('/charger/command/:method/:chargerId', async (req, res) => {
 
     try {
-        const { chargerId } = req.params;
-        const { method, params } = req.body;
+        const { method, chargerId } = req.params;
+        const params = req.body;
 
         const response = await sendCommand(
             chargerId,
@@ -53,6 +56,24 @@ server.auth((accept, reject, handshake) => {
     });
 });
 
+/*
+Handle incoming client connections; CPO -> CSMS
+Implemented:
+- BootNotification
+- Heartbeat
+- StatusNotification
+- StartTransaction
+- StopTransaction
+- MeterValues
+- Authorize
+- Wildcard handler for unimplemented methods
+Not Yet Implemented:
+- FirmwareStatusNotification
+- DiagnosticsStatusNotification
+
+client.identity is the chargerId of the connected charging station. eg. SIM_001
+The CPO will be referred as its client.identity
+*/
 server.on('client', async (client) => {
     console.log(`Session ID: ${client.session.sessionId} connected!`); // `XYZ123 connected!`
 
@@ -70,7 +91,7 @@ server.on('client', async (client) => {
         // respond to accept the client
         return {
             status: "Accepted",
-            interval: 300,
+            interval: 60,
             currentTime: new Date().toISOString()
         };
     });
@@ -114,10 +135,21 @@ server.on('client', async (client) => {
         };
     });
 
-    // create a specific handler for handling StopTransaction requests
+    // create a specific handler for handling MeterValues requests
     client.handle('MeterValues', ({params}) => {
         console.log(`Server got MeterValues from ${client.identity}:`, JSON.stringify(params, null, 2));
         return {};
+    });
+
+    // create a specific handler for handling StopTransaction requests
+    client.handle('Authorize', ({params}) => {
+        console.log(`Server got Authorize from ${client.identity}:`, JSON.stringify(params, null, 2));
+        return {
+            idTagInfo: {
+                status: "Accepted",
+                expiryDate: new Date(Date.now() + 3600 * 1000).toISOString()
+            },
+        };
     });
 
     // create a wildcard handler to handle any RPC method
@@ -130,6 +162,13 @@ server.on('client', async (client) => {
     });
 });
 
+/*
+Outbound RPC commands can be sent to the charger based on:
+chargerId:
+method:
+params:
+
+*/
 // Function to send an RPC command to a charger
 async function sendCommand(chargerId, method, params) {
 
@@ -137,12 +176,12 @@ async function sendCommand(chargerId, method, params) {
 
     if (!client) {
         throw new Error(
-            `Charger ${chargerId} is not connected`
+            `Charger ID: ${chargerId} is not connected`
         );
     }
 
     try {
-        const response = await client.call("RemoteStartTransaction", params);
+        const response = await client.call(method, params);
 
         console.log('Command response:', response);
 
