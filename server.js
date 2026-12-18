@@ -2,7 +2,9 @@ import { RPCServer, RPCClient } from 'ocpp-rpc';
 import express from 'express';
 
 const app = express();
-const httpServer = app.listen(3000, 'localhost');
+const httpServer = app.listen(3000, '0.0.0.0', () => {
+    console.log('HTTP server running on port 3000');
+});
 
 const rpcServer = new RPCServer();
 httpServer.on('upgrade', rpcServer.handleUpgrade);
