@@ -197,4 +197,4 @@ async function sendCommand(chargerId, method, params) {
     }
 }
 
-await rpcServer.listen(3000);
+await rpcServer.listen(443);
