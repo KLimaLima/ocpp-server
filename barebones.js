@@ -1,14 +1,13 @@
 import { RPCServer, createRPCError } from 'ocpp-rpc';
 
-const server = new RPCServer({
+import express from 'express';
+
+const rpcServer = new RPCServer({
     protocols: ['ocpp1.6'], // server accepts ocpp1.6 subprotocol
     strictMode: true,       // enable strict validation of requests & responses
 });
 
-import express from 'express';
-
 const app = express();
-
 app.use(express.json());
 
 /*
@@ -41,14 +40,19 @@ app.post('/charger/command/:method/:chargerId', async (req, res) => {
     }
 });
 
-app.listen(4000, () => {
-    console.log('HTTP API listening on port 4000');
+
+const httpServer = app.listen(3000, '0.0.0.0', () => {
+    console.log('HTTP server running on port 3000');
 });
+httpServer.on('upgrade', rpcServer.handleUpgrade);
 
 // Store connected charging stations
 const chargers = new Map();
 
-server.auth((accept, reject, handshake) => {
+rpcServer.auth((accept, reject, handshake) => {
+
+    console.log('CPO Handshake.identity:', handshake.identity);
+    console.log('CPO Handshake.password:', handshake.password);
     // accept the incoming client
     accept({
         // anything passed to accept() will be attached as a 'session' property of the client.
@@ -74,7 +78,7 @@ Not Yet Implemented:
 client.identity is the chargerId of the connected charging station. eg. SIM_001
 The CPO will be referred as its client.identity
 */
-server.on('client', async (client) => {
+rpcServer.on('client', async (client) => {
     console.log(`Session ID: ${client.session.sessionId} connected!`); // `XYZ123 connected!`
 
     const chargerId = client.identity;
@@ -193,4 +197,4 @@ async function sendCommand(chargerId, method, params) {
     }
 }
 
-await server.listen(3000);
+await rpcServer.listen(3000);
