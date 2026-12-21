@@ -40,6 +40,11 @@ app.post('/charger/command/:method/:chargerId', async (req, res) => {
     }
 });
 
+app.get('/health', (req, res) => {
+    res.status(200).json({
+        status: 'OK'
+    });
+});
 
 const httpServer = app.listen(3000, '0.0.0.0', () => {
     console.log('HTTP server running on port 3000');
