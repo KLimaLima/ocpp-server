@@ -41,8 +41,8 @@ app.post('/charger/command/:method/:chargerId', async (req, res) => {
 });
 
 
-const httpServer = app.listen(80, '0.0.0.0', () => {
-    console.log('HTTP server running on port 80');
+const httpServer = app.listen(3000, '0.0.0.0', () => {
+    console.log('HTTP server running on port 3000');
 });
 httpServer.on('upgrade', rpcServer.handleUpgrade);
 
@@ -197,4 +197,4 @@ async function sendCommand(chargerId, method, params) {
     }
 }
 
-await rpcServer.listen(80);
+await rpcServer.listen(3000);
