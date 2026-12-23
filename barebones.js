@@ -202,4 +202,4 @@ async function sendCommand(chargerId, method, params) {
     }
 }
 
-await rpcServer.listen(3001);
+// await rpcServer.listen(3001);
